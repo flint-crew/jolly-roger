@@ -543,6 +543,46 @@ def test_clean_and_select_with_weights_per_series() -> None:
         assert together.cleaned[series] == alone.cleaned[0]
 
 
+def test_clean_and_select_estimates_the_noise_of_each_series() -> None:
+    """Without a noise, each series' is estimated from it, as with shared
+    weights; series with no weight are left alone"""
+    data, *_ = _segment(n_candidates=120, n_pad=16)
+    values = data[:, :4, 0].T
+    keep = np.ones(values.shape[1] * 4, dtype=bool)
+
+    shared = clean_and_select(values, np.ones(values.shape[1]), keep)
+    each = clean_and_select(values, np.ones(values.shape), keep)
+    np.testing.assert_allclose(each.model, shared.model)
+
+    weights = np.ones(values.shape)
+    weights[2] = 0.0
+    partly = clean_and_select(values, weights, keep)
+    assert not partly.cleaned[2]
+    assert np.all(partly.model[2] == 0)
+    none = clean_and_select(values, np.zeros(values.shape), keep)
+    assert not none.cleaned.any()
+
+
+def test_rate_clean_estimates_the_noise() -> None:
+    """With no noise given, it is estimated from the candidate rows"""
+    data, is_pad, time_s, geometry, _, field = _segment(n_candidates=120, n_pad=16)
+    flags = np.zeros(data.shape, dtype=bool)
+    flags[::7, 100:110] = True
+    result = rate_clean_segment(
+        data=data,
+        flags=flags,
+        is_pad=is_pad,
+        time_s=time_s,
+        freq_hz=FREQ_HZ,
+        geometry=geometry,
+    )
+    assert result.recovered is not None
+    assert result.data is not None
+    assert np.array_equal(result.recovered, ~is_pad)
+    left = (result.data[..., 0] - field)[~flags[..., 0] & ~is_pad[:, None]]
+    assert _rms(left) < 0.17
+
+
 def test_rate_clean_with_random_flags() -> None:
     """Each channel's own time weights give it its own response, so scattered
     flags leave no more of the object behind"""
