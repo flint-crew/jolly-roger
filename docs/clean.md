@@ -78,6 +78,18 @@ Settings that trade quality for speed, with the residual (cleaned minus true, ov
 
 `gain` and `oversample` are set through `DelayCleanOptions` in Python.
 
+### Fringe-rate CLEAN
+
+`--rate-filter` CLEANs every channel and polarisation of a segment in one batch, each with its own time weights, spread over numba's threads. It runs on the main thread after each chunk's workers have finished, so it uses the cores even with `--max-workers 1`. On 2 h of ak01–ak04 (784 rows, 288 channels, 4 polarisations, one 711-row segment), on 4 cores:
+
+| | total | delay CLEAN | fringe-rate CLEAN |
+|---|---|---|---|
+| `clean` | 22 s | 14 s | |
+| `clean --rate-filter` | 28 s | 14 s | 5.6 s |
+| `tukey --rate-filter` (for comparison) | 9 s | 0.1 s | 0.5 s |
+
+About 7.5 s of each total is fixed setup: predicting the objects' delays and loading. On the same segment, `oversample=2` makes the fringe-rate CLEAN 2.4 times faster and `gain=0.5` 1.3 times faster. Both change the subtracted model by about a quarter of the noise. They are set through the `options` of `rate_clean_segment`.
+
 ## Python interface
 
 `delay_clean_spectrum` works on one spectrum, `delay_clean_spectra` on a stack of spectra that share their channel weights, `compute_delay_clean` on a `DataChunk`, and `compute_clean_tractor` on a `DataChunk` with the objects' predicted delays, as passed to `run_tractor_chunks` by `clean_tractor`.

@@ -10,7 +10,11 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from jolly_roger.deconvolve import _object_rate_bands, rate_clean_segment
+from jolly_roger.deconvolve import (
+    _object_rate_bands,
+    clean_and_select,
+    rate_clean_segment,
+)
 from jolly_roger.rates import (
     CandidateSegment,
     RateFilterPayload,
@@ -517,6 +521,26 @@ def test_rate_bands_include_the_object_rate_extent() -> None:
     _, separable = _object_rate_bands(reaching, FREQ_HZ, duration_s, 8.0, 4.0)
     assert not separable
     assert point[0].shape == FREQ_HZ.shape
+
+
+def test_clean_and_select_with_weights_per_series() -> None:
+    """Series with their own weights give what each gives alone, serial or parallel"""
+    data, *_ = _segment(n_candidates=60, n_pad=16)
+    values = data[:, :6, 0].T
+    weights = np.ones(values.shape)
+    weights[1, 10:20] = 0.0
+    weights[4, 40:45] = 0.0
+    keep = np.ones(values.shape[1] * 4, dtype=bool)
+
+    together = clean_and_select(
+        values, weights, keep, visibility_noise=0.1, parallel=True
+    )
+    for series in range(len(values)):
+        alone = clean_and_select(
+            values[series : series + 1], weights[series], keep, visibility_noise=0.1
+        )
+        np.testing.assert_allclose(together.model[series], alone.model[0])
+        assert together.cleaned[series] == alone.cleaned[0]
 
 
 def test_rate_clean_with_random_flags() -> None:
