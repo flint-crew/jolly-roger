@@ -966,7 +966,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "pydantic", specifier = ">=2" },
     { name = "python-casacore", specifier = ">=3.6.0" },
-    { name = "rm-lite", marker = "extra == 'clean'", specifier = "==2026.11.0" },
+    { name = "rm-lite", marker = "extra == 'clean'", specifier = "==2026.11.1" },
     { name = "scipy", specifier = ">=1.10" },
     { name = "tqdm", specifier = ">=4.67.3" },
 ]
@@ -2559,7 +2559,7 @@ wheels = [
 
 [[package]]
 name = "rm-lite"
-version = "2026.11.0"
+version = "2026.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "astropy" },
@@ -2574,9 +2574,9 @@ dependencies = [
     { name = "zarr", version = "3.1.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "zarr", version = "3.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/ec/5d4e26220fef118a5078f9a849c09f148b474da49d14faf514b17d612247/rm_lite-2026.11.0.tar.gz", hash = "sha256:ab680f4ba3fde1943bca8022a3fc2811b38c30b0fe1a4f94b1c7ba5301508ca2", size = 597183, upload-time = "2026-11-02T05:52:14.518Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/80/c792b71ce41f5610a12dfd0415b5bc5a841c0c3b8e59515dff404f632e57/rm_lite-2026.11.1.tar.gz", hash = "sha256:05b26610bbb82e11854805d493609c122ed042e65acce2164a880362ca4bfa1d", size = 603017, upload-time = "2026-11-29T11:25:16.011Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f5/5d/f4cb98a95ef15f7f1c417aa61e6892e5e000d11cc8dd1f3e64cc180dda2e/rm_lite-2026.11.0-py3-none-any.whl", hash = "sha256:cad3708ee758204ed41ff4e574ba4edcc845c133ba3cd25a0cb6003f89ed0c2d", size = 288895, upload-time = "2026-11-02T05:52:12.993Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/e0/68b11937458536251612c4ee476035052484490ef59abac51466a38b2123/rm_lite-2026.11.1-py3-none-any.whl", hash = "sha256:810c22cdb4e45220e35c63107a2ad595329548b08ead31b57cb1b62bfbc203e7", size = 290333, upload-time = "2026-11-29T11:25:14.333Z" },
 ]
 
 [[package]]

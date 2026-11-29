@@ -20,7 +20,7 @@ clean_example.ipynb
 
 - Each visibility spectrum is transformed to delay with an FFT. The delay spread function (the delay spectrum of a point source) is the FFT of the channel weights, so flagged channels are accounted for exactly.
 - A Hogbom CLEAN (`rm_lite.utils.clean.minor_loop_batch`) runs over the whole delay axis. Its mask starts at the brightest emission and grows into connected emission above the noise, so the object's size, structure and spectrum need not be known.
-- CLEAN runs in rm-lite's compiled loop over batches of spectra that share a flag pattern, so `--max-workers` threads scale.
+- CLEAN runs in rm-lite's compiled loop over batches of spectra that share a flag pattern, so `--max-workers` threads scale. The mask regrows when the peak falls to `cycle_factor` (0.3) of its value at the last regrowth.
 - Only components within each object's delay band, and outside the field's delay range, are subtracted. Other emission, such as other sources or RFI outside the field, is left as it is. The subtracted model is evaluated in every channel, including flagged ones.
 - Each object's band is its predicted delay ± (the extent of its disc + D/c + 3/bandwidth):
   - The disc's extent is θ·|(u, v)|/c, with θ the object's angular radius and (u, v) toward the object.
@@ -55,28 +55,29 @@ A narrow spectral line in the field spreads over all delays. It loses the part o
 
 ## Performance
 
-CLEAN costs about 100 times the notch. Throughput in spectra (one row and polarisation) per second, for 288 channels with two bright objects outside the field, on 4 cores:
+CLEAN costs about 15 times the notch. Throughput in spectra (one row and polarisation) per second, for 288 channels with two bright objects outside the field, on 4 cores:
 
 | | 1 worker | 2 workers | 4 workers |
 |---|---|---|---|
-| `clean` | 450 | 840 | 1200–1370 |
+| `clean` | 2280–2470 | 4350–4420 | 6720–6870 |
 | `tukey` | 37,000–45,000 | 62,000–70,000 | 94,000–118,000 |
 
 - Use `--max-workers` up to the number of cores. Chunk size does not change throughput, so set `--chunk-size` for memory; there must be at least `--max-workers` chunks for the workers to be used.
-- Cost grows in proportion to the number of channels: 148 spectra per second at 2592 channels on 4 workers.
+- Cost grows in proportion to the number of channels: 850 spectra per second at 2592 channels on 4 workers.
 - For a measurement set the size of the bundled test set (2000 rows) reading and writing dominate, and `clean` and `tukey` both take 7–9 s.
 
 Settings that trade quality for speed, with the residual (cleaned minus true, over the noise) on the same data, 4 workers:
 
 | setting | spectra/s | residual |
 |---|---|---|
-| defaults (`gain=0.3`) | 1360 | 0.37 |
-| `gain=0.1` | 1350 | 0.38 |
-| `oversample=2` | 1850 | 0.64 |
-| `--threshold-sigma 5 --mask-sigma 8` | 1750 | 0.50 |
+| defaults (`gain=0.3`, `cycle_factor=0.3`) | 2850 | 0.38 |
+| `gain=0.1` | 2650 | 0.39 |
+| `cycle_factor=0.1` | 3080 | 0.38 |
+| `oversample=2` | 3900 | 0.61 |
+| `--threshold-sigma 5 --mask-sigma 8` | 2920 | 0.52 |
 | `tukey` (for comparison) | 27,000 | 10.2 |
 
-`gain` and `oversample` are set through `DelayCleanOptions` in Python.
+`gain`, `cycle_factor` and `oversample` are set through `DelayCleanOptions` in Python. `cycle_factor=0.1` is a little faster, but under a protected line it leaves more of a bright resolved object in the worst cases: the 90th percentile error at the line is 33 times the noise rather than 26.
 
 ### Fringe-rate CLEAN
 
@@ -84,11 +85,11 @@ Settings that trade quality for speed, with the residual (cleaned minus true, ov
 
 | | total | delay CLEAN | fringe-rate CLEAN |
 |---|---|---|---|
-| `clean` | 22 s | 14 s | |
-| `clean --rate-filter` | 28 s | 14 s | 5.6 s |
+| `clean` | 11 s | 3.6 s | |
+| `clean --rate-filter` | 13 s | 3.6 s | 1.9 s |
 | `tukey --rate-filter` (for comparison) | 9 s | 0.1 s | 0.5 s |
 
-About 7.5 s of each total is fixed setup: predicting the objects' delays and loading. On the same segment, `oversample=2` makes the fringe-rate CLEAN 2.4 times faster and `gain=0.5` 1.3 times faster. Both change the subtracted model by about a quarter of the noise. They are set through the `options` of `rate_clean_segment`.
+About 7.5 s of each total is fixed setup: predicting the objects' delays and loading. On the same segment, `oversample=2` makes the fringe-rate CLEAN 1.7 times faster and `gain=0.5` 1.1 times faster. They change the recovered rows by 0.7 and 0.45 times the noise (median). They are set through the `options` of `rate_clean_segment`.
 
 ## Python interface
 

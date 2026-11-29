@@ -94,6 +94,8 @@ class DelayCleanOptions:
     """CLEAN stops when the residual inside the mask falls below this many times the delay noise"""
     max_iter: int = 100_000
     """Largest number of CLEAN iterations per spectrum"""
+    cycle_factor: float = 0.3
+    """Regrow the CLEAN mask when the peak falls to this fraction of its last value. Lower is faster."""
     field_edge_resolutions: float = 2.0
     """Width, in units of 1 / bandwidth, of the band just outside the field's delay range that is checked for subtracted emission"""
     field_edge_fraction: float = 0.01
@@ -374,6 +376,7 @@ def _clean_batch(
             stopping_threshold=options.threshold_sigma * conjugate_noise,
             update_mask=True,
             noise=conjugate_noise,
+            cycle_factor=options.cycle_factor,
             parallel=parallel,
         ),
     )

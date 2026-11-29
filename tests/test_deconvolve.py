@@ -763,8 +763,14 @@ def test_protected_channels_keep_a_line() -> None:
     assert result.data_chunk is not None
     cleaned = result.data_chunk.masked_data.data[0, :, 0]
     expected = _field() + _noise(0) + line
-    # The line is kept to the noise; the object is still removed beneath it
-    assert abs(cleaned[64] - expected[64]) < 10 * SIGMA
+    # The line is kept, and the object is removed beneath it about as well as
+    # in the other channels (within 5.4 times their residual over 300 noise
+    # draws)
+    good = np.ones(N_CHAN, dtype=bool)
+    good[40:46] = False
+    good[protected] = False
+    elsewhere = _rms((cleaned - expected)[good])
+    assert abs(cleaned[64] - expected[64]) < 6 * elsewhere
 
 
 def test_clean_line_options() -> None:
