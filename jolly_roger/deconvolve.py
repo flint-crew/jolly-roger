@@ -324,26 +324,31 @@ def _clean_batch(
     weights: NDArray[np.floating],
     noise: NDArray[np.floating],
     options: DelayCleanOptions,
+    parallel: bool = False,
 ) -> tuple[NDArray[np.complexfloating], NDArray[np.floating], NDArray[np.int_]]:
-    """CLEAN a stack of regularly sampled series that share their weights,
-    over the conjugate axis oversampled by ``options.oversample`` (as ``delay_axis``)
+    """CLEAN a stack of regularly sampled series over the conjugate axis
+    oversampled by ``options.oversample`` (as ``delay_axis``)
 
     Args:
         values (NDArray[np.complexfloating]): The series, shaped (series, sample)
-        weights (NDArray[np.floating]): Weight of each sample, shared by every series, with a positive sum
+        weights (NDArray[np.floating]): Weight of each sample, shared by every series (sample,) or for each (series, sample), each with a positive sum
         noise (NDArray[np.floating]): Noise of one sample of each series, per real or imaginary part, at unit weight
         options (DelayCleanOptions): CLEAN settings
+        parallel (bool, optional): Spread the series over numba's threads. Only from a single thread: numba's workqueue layer aborts when launched from several. Defaults to False.
 
     Returns:
         tuple[NDArray[np.complexfloating], NDArray[np.floating], NDArray[np.int_]]: The CLEAN components of each series on the conjugate axis, the noise on that axis, and the iterations of each
     """
     clean, _ = _import_minor_loop()
     size = options.oversample * values.shape[-1]
-    weight_sum = weights.sum()
+    # Shared weights give one spread function; weights per series give one each
+    weight_sum = weights.sum(axis=-1, keepdims=True)
     weighted = np.where(weights > 0, values, 0) * weights
 
     dirty = np.fft.fftshift(np.fft.fft(weighted, n=size, axis=-1), axes=-1) / weight_sum
-    spread_function = np.fft.fftshift(np.fft.fft(weights, n=size)) / weight_sum
+    spread_function = (
+        np.fft.fftshift(np.fft.fft(weights, n=size, axis=-1), axes=-1) / weight_sum
+    )
     # The axis is cyclic, so three periods give the shifted spread function
     # rm-lite expects for every peak position
     spread_function = np.tile(spread_function, 3)
@@ -351,7 +356,7 @@ def _clean_batch(
     index_double = np.arange(3 * size, dtype=float) - size
 
     # Noise per sample of the conjugate axis, from the noise per sample at unit weight
-    conjugate_noise = noise * np.sqrt(np.sum(weights**2)) / weight_sum
+    conjugate_noise = noise * np.sqrt(np.sum(weights**2, axis=-1)) / weight_sum[..., 0]
 
     batch = clean.minor_loop_batch(
         clean.MinorLoopBatchArrays(
@@ -369,9 +374,7 @@ def _clean_batch(
             stopping_threshold=options.threshold_sigma * conjugate_noise,
             update_mask=True,
             noise=conjugate_noise,
-            # Chunks already run on the tractor's threads, and numba's
-            # workqueue layer aborts when launched from several threads
-            parallel=False,
+            parallel=parallel,
         ),
     )
     return batch.model_fdf_arr, conjugate_noise, batch.iter_count_arr
@@ -393,43 +396,57 @@ def clean_and_select(
     keep: NDArray[np.bool_],
     options: DelayCleanOptions | None = None,
     visibility_noise: float | NDArray[np.floating] | None = None,
+    parallel: bool = False,
 ) -> SelectedClean:
-    """CLEAN regularly sampled series that share their weights, and model the
-    components in ``keep`` at every sample
+    """CLEAN regularly sampled series, and model the components in ``keep``
+    at every sample
 
     Args:
         values (NDArray[np.complexfloating]): The series, shaped (series, sample)
-        weights (NDArray[np.floating]): Weight of each sample, shared by every series
+        weights (NDArray[np.floating]): Weight of each sample, shared by every series (sample,) or for each (series, sample)
         keep (NDArray[np.bool_]): Components to keep on the conjugate axis given by ``delay_axis``, for all series or shaped (series, axis)
         options (DelayCleanOptions | None, optional): CLEAN settings. Defaults to None (the defaults).
         visibility_noise (float | NDArray[np.floating] | None, optional): Noise of one sample, per real or imaginary part, at unit weight, for all series or for each. If None it is estimated with ``estimate_visibility_noise``. Defaults to None.
+        parallel (bool, optional): Spread the series over numba's threads, as for ``_clean_batch``. Defaults to False.
 
     Returns:
         SelectedClean: The model of the kept components, and which series were CLEANed
     """
     options = options or DelayCleanOptions()
     values = np.asarray(values)
-    weights = np.asarray(weights, dtype=float)
     number_of_series, number_of_samples = values.shape
+    weights = np.asarray(weights, dtype=float)
+    shared = weights.ndim == 1
     size = options.oversample * number_of_samples
     result = SelectedClean(
         model=np.zeros_like(values, dtype=complex),
         cleaned=np.zeros(number_of_series, dtype=bool),
     )
-    if weights.sum() <= 0:
-        return result
-    noise = (
-        _estimate_visibility_noises(values, weights)
-        if visibility_noise is None
-        else np.broadcast_to(
+    if visibility_noise is not None:
+        noise = np.broadcast_to(
             np.asarray(visibility_noise, dtype=float), (number_of_series,)
+        ).copy()
+    elif shared:
+        noise = _estimate_visibility_noises(values, weights)
+    else:
+        noise = np.array(
+            [
+                np.nan
+                if (estimate := estimate_visibility_noise(v, w)) is None
+                else estimate
+                for v, w in zip(values, weights, strict=True)
+            ]
         )
-    )
-    to_clean = np.flatnonzero(~np.isnan(noise))
+    has_weight = np.broadcast_to(weights.sum(axis=-1) > 0, (number_of_series,))
+    to_clean = np.flatnonzero(~np.isnan(noise) & has_weight)
     if to_clean.size == 0:
         return result
     components, _, iterations = _clean_batch(
-        values=values[to_clean], weights=weights, noise=noise[to_clean], options=options
+        values=values[to_clean],
+        weights=weights if shared else weights[to_clean],
+        noise=noise[to_clean],
+        options=options,
+        parallel=parallel,
     )
     keep = np.broadcast_to(keep, (number_of_series, size))[to_clean]
     result.model[to_clean] = _model_to_values(
@@ -625,6 +642,25 @@ def _object_rate_bands(
     return bands, True
 
 
+def _segment_noise(
+    values: NDArray[np.complexfloating], flags: NDArray[np.bool_]
+) -> float:
+    """Median noise of the rows' spectra, shape (row, chan), estimated in
+    batches of rows that share their channel flags. NaN if none can be estimated."""
+    patterns, group = np.unique(flags, axis=0, return_inverse=True)
+    group = group.reshape(-1)
+    estimates = np.concatenate(
+        [
+            _estimate_visibility_noises(
+                values[group == index], (~pattern).astype(float)
+            )
+            for index, pattern in enumerate(patterns)
+        ]
+    )
+    estimates = estimates[~np.isnan(estimates)]
+    return float(np.median(estimates)) if estimates.size else np.nan
+
+
 def rate_clean_segment(
     data: NDArray[np.complexfloating],
     flags: NDArray[np.bool_],
@@ -682,38 +718,32 @@ def rate_clean_segment(
             rates_hz[None, :] <= high[:, None]
         )
 
-    model = np.zeros_like(data, dtype=complex)
-    converged = True
-    for pol in range(n_pol):
-        if visibility_noise is None:
-            estimates = [
-                estimate
-                for row in np.flatnonzero(~is_pad)
-                if (
-                    estimate := estimate_visibility_noise(
-                        data[row, :, pol], (~flags[row, :, pol]).astype(float)
-                    )
-                )
-                is not None
-            ]
-            noise = float(np.median(estimates)) if estimates else np.nan
-        else:
-            noise = visibility_noise
-        weights = (~flags[:, :, pol]).astype(float).T
-        patterns, group = np.unique(weights, axis=0, return_inverse=True)
-        for index, pattern in enumerate(patterns):
-            if not pattern.any():
-                continue
-            channels = np.flatnonzero(group.reshape(-1) == index)
-            selected = clean_and_select(
-                values=data[:, channels, pol].T,
-                weights=pattern,
-                keep=in_band[channels],
-                options=options,
-                visibility_noise=noise,
-            )
-            model[:, channels, pol] = selected.model.T
-            converged &= bool(selected.cleaned.all())
+    noise = np.array(
+        [
+            _segment_noise(data[~is_pad, :, pol], flags[~is_pad, :, pol])
+            if visibility_noise is None
+            else visibility_noise
+            for pol in range(n_pol)
+        ]
+    )
+
+    # One batch of every channel and polarisation, each with its own time
+    # weights. It runs on numba's threads: the rate filter is only called from
+    # the main thread, after the chunks' threads have finished.
+    weights = (~flags).astype(float).transpose(2, 1, 0).reshape(n_pol * n_chan, n_rows)
+    used = weights.any(axis=1)
+    selected = clean_and_select(
+        values=data.transpose(2, 1, 0).reshape(n_pol * n_chan, n_rows)[used],
+        weights=weights[used],
+        keep=np.tile(in_band, (n_pol, 1))[used],
+        options=options,
+        visibility_noise=np.repeat(noise, n_chan)[used],
+        parallel=True,
+    )
+    model = np.zeros((n_pol * n_chan, n_rows), dtype=complex)
+    model[used] = selected.model
+    model = model.reshape(n_pol, n_chan, n_rows).transpose(2, 1, 0)
+    converged = bool(selected.cleaned.all())
 
     return SegmentFilterResult(
         outcome=SegmentOutcome.FILTERED,
