@@ -736,6 +736,46 @@ def test_compute_clean_tractor_subtracts_only_the_object_band() -> None:
     )
 
 
+@pytest.mark.parametrize("freq_hz", [FREQ_HZ, FREQ_HZ[::-1]])
+def test_delay_axis_follows_the_channel_order(
+    freq_hz: NDArray[np.floating],
+) -> None:
+    """A fringe sits at its own delay whichever way the channels run"""
+    delay_s, oversample = 150e-9, 4
+    spectrum = np.fft.fftshift(
+        np.fft.fft(np.exp(2j * np.pi * freq_hz * delay_s), n=oversample * N_CHAN)
+    )
+    delays_s = delay_axis(N_CHAN, float(np.mean(np.diff(freq_hz))), oversample)
+    assert delays_s[np.argmax(np.abs(spectrum))] == pytest.approx(delay_s, abs=1e-9)
+
+
+def test_compute_clean_tractor_with_descending_channels() -> None:
+    """The object is removed when the channels are in descending frequency"""
+    ascending = _chunk([150e-9])
+    data_chunk = replace(
+        ascending,
+        masked_data=ascending.masked_data[:, ::-1],
+        freq_chan=ascending.freq_chan[::-1],
+    )
+
+    result = compute_clean_tractor(
+        data_chunk=data_chunk,
+        clean_tractor_options=CleanTractorOptions(
+            field_delay_ns=FIELD_DELAY_S * 1e9, visibility_noise=SIGMA
+        ),
+        w_delays_list=[_w_delays(150e-9, n_rows=1, elevation_deg=[20.0])],
+        beam_delay_s=80e-9,
+    )
+
+    assert result.data_chunk is not None
+    cleaned = result.data_chunk.masked_data
+    expected = (_field() + _noise(0))[::-1]
+    good = ~cleaned.mask[0, :, 0]
+    assert (
+        np.median(np.abs((cleaned.data[0, :, 0] - expected)[good])) < 3 * NOISE_MEDIAN
+    )
+
+
 def test_protected_channels_keep_a_line() -> None:
     np.testing.assert_array_equal(
         protected_channel_mask(FREQ_HZ, (1210.0, 1214.0)),
