@@ -100,6 +100,7 @@ testpaths = [
   "docs/example.ipynb",
   "docs/nulling_example.ipynb",
   "docs/clean_example.ipynb",
+  "docs/field_injection_example.ipynb",
 ]
 
 

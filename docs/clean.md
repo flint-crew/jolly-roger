@@ -50,8 +50,31 @@ A narrow spectral line in the field spreads over all delays. It loses the part o
 `jolly_tractor clean --rate-filter` recovers rows that `clean` flags because the object reaches the field in delay, provided the object is separated from the field in fringe rate. Runs of flagged rows are collected into segments as for the notch's [delay-rate filtering](nulling.md).
 
 - Each channel and polarisation of a segment is CLEANed along time, from the delay-cleaned rows. The response is the FFT of that channel's time weights, so flags are accounted for exactly.
-- Only components in each object's predicted fringe-rate band are subtracted, widened by up to 8/T (T is the segment length) but never into the field's. The residual, the field and everything else are left as they are, and weights are not changed.
+- Only components in each object's predicted fringe-rate band are subtracted, widened by up to 8/T (T is the segment length) but never into the field's. This step leaves everything else as it is, and weights are not changed.
 - A segment is not filtered if an object is within 4/T of the field in fringe rate, and no row is recovered if CLEAN does not converge in any channel.
+
+### Effect on the field in recovered rows
+
+Recovered rows have already been through the delay CLEAN, and the rate step does not undo it. In these rows the object's delay band sits against the field's delay range, and CLEAN cannot fully tell the two apart there. Some of what it places in the band belongs to the field, and is subtracted along with the object.
+
+The field's total flux is almost unchanged, but its spectrum picks up errors from channel to channel. To measure this, a source about ten times brighter than the field was added at the phase centre of the 2 h of ak01–ak04, and each method was run with and without it:
+
+| | mean flux | error mid-band | error in the 16 channels at each end |
+|---|---|---|---|
+| `clean --rate-filter` | 0.1% low | 2.8% | 10.5% |
+| `tukey --rate-filter` | 0.2% low | 0.3% | 1.5% |
+
+The errors are for each channel, after averaging the recovered rows over time, as a fraction of the added source. They do not shrink in step with the source: for one as bright as the field, `clean` gave 7% and 26%, where the noise left in that average is 5%.
+
+In return, `clean --rate-filter` takes out more of the object. In the same test it left about ten times less of the Sun's power at its predicted delays and fringe rates than `tukey --rate-filter` did. If the field's spectrum on short baselines matters more to you than what is left of the object, use `tukey --rate-filter`, or run `clean` without `--rate-filter` and keep these rows flagged.
+
+These figures come from a single 36 m baseline, where the Sun and the field are hardest to separate. Longer baselines have fewer rows of this kind. The test is run each time the documentation is built:
+
+```{toctree}
+:maxdepth: 1
+
+field_injection_example.ipynb
+```
 
 ## Performance
 
