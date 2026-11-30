@@ -52,6 +52,7 @@ A narrow spectral line in the field spreads over all delays. It loses the part o
 - Each channel and polarisation of a segment is CLEANed along time, from the delay-cleaned rows. The response is the FFT of that channel's time weights, so flags are accounted for exactly.
 - Only components in each object's predicted fringe-rate band are subtracted, widened by up to 8/T (T is the segment length) but never into the field's. This step leaves everything else as it is, and weights are not changed.
 - A segment is not filtered if an object is within 4/T of the field in fringe rate, and no row is recovered if CLEAN does not converge in any channel.
+- `--rate-filter-max-timesteps` caps the length of a segment to limit memory, as for the notch. Segments it makes too short are not filtered.
 
 ### Effect on the field in recovered rows
 

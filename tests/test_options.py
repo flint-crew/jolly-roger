@@ -59,6 +59,7 @@ def test_tukey_options_keep_cli_fields():
         "peak_shift_search",
         "peak_shift_search_width_ns",
         "rate_filter",
+        "rate_filter_max_timesteps",
     }
     assert set(TractorOptions.model_fields) < set(TukeyTractorOptions.model_fields)
     assert "outer_width_ns" not in TractorOptions.model_fields
@@ -96,3 +97,19 @@ def test_rate_filter_flags():
         options_class=TukeyTractorOptions,
     )
     assert options.rate_filter
+
+
+def test_rate_filter_max_timesteps_flag():
+    parser = add_options_to_parser(
+        parser=ArgumentParser(), options_class=TukeyTractorOptions
+    )
+
+    def parse(*flags: str) -> TukeyTractorOptions:
+        return create_options_from_parser(
+            parser.parse_args(list(flags)), options_class=TukeyTractorOptions
+        )
+
+    assert parse().rate_filter_max_timesteps is None
+    assert parse("--rate-filter-max-timesteps", "300").rate_filter_max_timesteps == 300
+    with pytest.raises(ValidationError):
+        parse("--rate-filter-max-timesteps", "0")

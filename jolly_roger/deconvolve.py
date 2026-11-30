@@ -1106,6 +1106,7 @@ def make_clean_rate_filter(
             ),
             field_delay_s=clean_tractor_options.field_delay_ns * 1e-9,
             beam_delay_s=beam_delay_s,
+            max_timesteps=clean_tractor_options.rate_filter_max_timesteps,
         )
     )
 

@@ -748,6 +748,8 @@ class RateFilterSettings:
     """Spread in delay of an object seen through the primary beam, D / c, added to each object's half-width"""
     max_plots: int = 10
     """The most segments to plot"""
+    max_timesteps: int | None = None
+    """The most candidates of a baseline filtered together. A longer run is split into overlapping segments. If None a segment lasts as long as its candidates need."""
 
 
 @dataclass
@@ -776,6 +778,7 @@ def make_rate_filter_run(
     return RateFilterRun(
         settings=settings,
         accumulator=SegmentAccumulator(
+            max_timesteps=settings.max_timesteps,
             pad_timesteps=settings.pad_timesteps,
             max_time_gap_s=max_gap_steps * float(np.median(np.diff(time_s)))
             if len(time_s) > 1
