@@ -125,13 +125,11 @@ class DelayCleanResult:
 def delay_axis(
     number_of_channels: int, channel_width_hz: float, oversample: int
 ) -> NDArray[np.floating]:
-    """Delays, in seconds, of the samples of the oversampled delay spectrum.
-    They increase for channels in ascending frequency, and decrease for
-    channels in descending frequency.
+    """Delays, in seconds, of the oversampled delay spectrum
 
     Args:
         number_of_channels (int): Number of channels in the spectrum
-        channel_width_hz (float): Channel width, in Hz. Negative for channels in descending frequency.
+        channel_width_hz (float): Channel width, in Hz
         oversample (int): Oversampling factor of the delay axis
 
     Returns:
@@ -476,7 +474,7 @@ def delay_clean_spectra(
     Args:
         values (NDArray[np.complexfloating]): Visibilities, shaped (spectrum, channel), of regularly spaced channels
         weights (NDArray[np.floating]): Weight of each channel, shared by every spectrum. Zero for flagged or excluded channels.
-        channel_width_hz (float): Channel width, in Hz. Negative for channels in descending frequency.
+        channel_width_hz (float): Channel width, in Hz
         field_delay_s (float | NDArray[np.floating]): Half-width of the field's delay range, in seconds, for all spectra or for each. Emission within it is kept.
         options (DelayCleanOptions | None, optional): CLEAN settings. Defaults to None (the defaults).
         visibility_noise (float | NDArray[np.floating] | None, optional): Noise of one visibility, per real or imaginary part, at unit weight, for all spectra or for each. NaN means the noise is not known, so the spectrum is not cleaned. If None it is estimated from each spectrum with ``estimate_visibility_noise``. Defaults to None.
@@ -595,7 +593,7 @@ def delay_clean_spectrum(
     Args:
         values (NDArray[np.complexfloating]): Visibilities of regularly spaced channels
         weights (NDArray[np.floating]): Weight of each channel. Zero for flagged or excluded channels.
-        channel_width_hz (float): Channel width, in Hz. Negative for channels in descending frequency.
+        channel_width_hz (float): Channel width, in Hz
         field_delay_s (float): Half-width of the field's delay range, in seconds. Emission within it is kept.
         options (DelayCleanOptions | None, optional): CLEAN settings. Defaults to None (the defaults).
         visibility_noise (float | None, optional): Noise of one visibility, per real or imaginary part, at unit weight. If None it is estimated with ``estimate_visibility_noise``. Defaults to None.
