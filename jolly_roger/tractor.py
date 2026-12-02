@@ -1242,6 +1242,8 @@ class TractorOptions(BaseOptions):
     """Reverse baseline ordering"""
     flip_uvw_sign: bool = False
     """Flip the sign of UVWs (required for LOFAR)"""
+    phase_dir_tolerance_m: float = 0.1
+    """The largest difference, in metres, allowed between UVWs computed toward the phase direction and the UVW column before stopping. Raise it for telescopes whose UVW convention differs slightly (e.g. LOFAR)."""
     max_workers: int = 1
     """The number of compute processes to establish. Each process gets chunk_size of rows. If max_worker==1 all work is performed in main thread."""
     reweight: bool = False
@@ -1861,6 +1863,7 @@ def prepare_tractor(ms_path: Path, tractor_options: TractorOptions) -> TractorSe
         object_name=tractor_options.target_objects,
         reverse_baselines=tractor_options.reverse_baselines,
         flip_uvw_sign=tractor_options.flip_uvw_sign,
+        phase_dir_tolerance_m=tractor_options.phase_dir_tolerance_m,
         radial_fov=radial_fov,
         object_radii=None
         if tractor_options.object_radius_deg is None

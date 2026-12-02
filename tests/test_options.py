@@ -45,6 +45,7 @@ def test_tukey_options_keep_cli_fields():
         "ignore_nyquist_zone",
         "reverse_baselines",
         "flip_uvw_sign",
+        "phase_dir_tolerance_m",
         "max_workers",
         "compare_to_field",
         "auto_size",
