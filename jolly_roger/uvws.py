@@ -316,6 +316,7 @@ def get_object_delay_from_tables(
     object_name: str | SkyCoord | Sequence[str | SkyCoord] = "sun",
     reverse_baselines: bool = False,
     flip_uvw_sign: bool = False,
+    phase_dir_tolerance_m: float = 0.1,
     radial_fov: u.Quantity | None = None,
     object_radii: Sequence[u.Quantity] | None = None,
 ) -> list[WDelays]:
@@ -328,6 +329,7 @@ def get_object_delay_from_tables(
         object_name (str | SkyCoord | Sequence[str  |  SkyCoord], optional): The collection of other sky positions to calculate the delays towards. Defaults to "sun".
         reverse_baselines (bool, optional): Whether the MS has antennas recorded as (ant1, ant2) or (ant2, ant1), where ant2 is always larger. Defaults to False.
         flip_uvw_sign (bool, optional): Indicates whether a sign slip needs to be introduced to the UVWs. Defaults to False.
+        phase_dir_tolerance_m (float, optional): The largest difference, in metres, allowed between UVWs computed toward the phase direction and the UVW column. Defaults to 0.1.
         radial_fov (u.Quantity, optional): The radial angular size of the guard region of the main lobe that will be guarded in delay space. If None no guard boundaries are attached to the returned ``WDelays``.
         object_radii (Sequence[u.Quantity] | None, optional): Angular radius of each object, in the order of ``object_name``. If None each takes ``default_object_radius``. Defaults to None.
 
@@ -355,7 +357,11 @@ def get_object_delay_from_tables(
     uvws_phase = xyz_to_uvw(
         baselines=baselines, hour_angles=hour_angles_phase, flip_uvw_sign=flip_uvw_sign
     )
-    check_phase_dir(open_ms_tables=open_ms_tables, uvws_phase=uvws_phase)
+    check_phase_dir(
+        open_ms_tables=open_ms_tables,
+        uvws_phase=uvws_phase,
+        tolerance_m=phase_dir_tolerance_m,
+    )
 
     return get_object_delay(
         baselines=baselines,
@@ -431,7 +437,9 @@ def check_phase_dir(
             f"{open_ms_tables.phase_dir.to_string('hmsdms')} differ from the UVW "
             f"column by up to {difference:.3g} m. The FIELD table may not give the "
             "phase centre of the data, as in ASKAP measurement sets that have not "
-            "been through fix_ms_dir (fixms), so predicted delays would be wrong."
+            "been through fix_ms_dir (fixms), so predicted delays would be wrong. "
+            "If the UVW convention differs slightly, as for some telescopes, raise "
+            "the tolerance with --phase-dir-tolerance-m."
         )
         raise PhaseDirMismatchError(msg)
     logger.info(f"Phase direction matches the UVW column to {difference:.2g} m")
