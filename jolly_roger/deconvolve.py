@@ -125,7 +125,7 @@ class DelayCleanResult:
 def delay_axis(
     number_of_channels: int, channel_width_hz: float, oversample: int
 ) -> NDArray[np.floating]:
-    """Delays, in seconds, of the oversampled delay spectrum in increasing order
+    """Delays, in seconds, of the oversampled delay spectrum
 
     Args:
         number_of_channels (int): Number of channels in the spectrum
@@ -136,7 +136,7 @@ def delay_axis(
         NDArray[np.floating]: The delay of each sample, in seconds
     """
     size = oversample * number_of_channels
-    return np.fft.fftshift(np.fft.fftfreq(size, d=abs(channel_width_hz)))
+    return np.fft.fftshift(np.fft.fftfreq(size, d=channel_width_hz))
 
 
 def estimate_visibility_noise(
@@ -1104,6 +1104,7 @@ def make_clean_rate_filter(
             ),
             field_delay_s=clean_tractor_options.field_delay_ns * 1e-9,
             beam_delay_s=beam_delay_s,
+            max_timesteps=clean_tractor_options.rate_filter_max_timesteps,
         )
     )
 

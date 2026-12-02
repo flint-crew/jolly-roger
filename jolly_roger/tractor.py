@@ -19,6 +19,7 @@ from astropy.time import Time
 from capn_crunch import BaseOptions, add_options_to_parser, create_options_from_parser
 from casacore.tables import makecoldesc, table, taql
 from numpy.typing import NDArray
+from pydantic import Field
 from tqdm.auto import tqdm
 
 from jolly_roger.baselines import (
@@ -1264,6 +1265,8 @@ class RateFilterOptions(BaseOptions):
 
     rate_filter: bool = False
     """Recover rows flagged in delay by filtering in delay-rate where the object is separable from the field"""
+    rate_filter_max_timesteps: int | None = Field(default=None, ge=1)
+    """The most flagged rows of a baseline that the rate filter takes together. A longer run is split, which limits memory. Rows stay flagged where a piece is too short to separate an object from the field. If None a run is kept as long as it needs."""
 
 
 class TukeyTractorOptions(TractorOptions, RateFilterOptions):
@@ -1609,6 +1612,7 @@ def make_tukey_rate_filter(
             field_delay_s=outer_width_s,
             pad_timesteps=pad_timesteps,
             beam_delay_s=beam_delay_s,
+            max_timesteps=tukey_tractor_options.rate_filter_max_timesteps,
         )
     )
 
@@ -1621,6 +1625,7 @@ def make_rate_filter_settings(
     field_delay_s: float,
     pad_timesteps: int = 16,
     beam_delay_s: float = 0.0,
+    max_timesteps: int | None = None,
 ) -> RateFilterSettings:
     """Delay-rate filter settings shared by the tractors
 
@@ -1632,6 +1637,7 @@ def make_rate_filter_settings(
         field_delay_s (float): Half-width of the field's delays before the guard band, in seconds
         pad_timesteps (int, optional): Clean rows either side of a segment. Defaults to 16.
         beam_delay_s (float, optional): Spread in delay from the primary beam, D / c, added to each object's half-width. Defaults to 0.0.
+        max_timesteps (int | None, optional): The most flagged rows of a baseline filtered together. Defaults to None (no limit).
 
     Returns:
         RateFilterSettings: The settings for ``make_rate_filter_run``
@@ -1655,6 +1661,7 @@ def make_rate_filter_settings(
         antenna_names=_get_antenna_names(open_ms_tables.antenna_table),
         antenna_positions_m=open_ms_tables.antenna_table.getcol("POSITION"),
         beam_delay_s=beam_delay_s,
+        max_timesteps=max_timesteps,
     )
 
 

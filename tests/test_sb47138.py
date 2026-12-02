@@ -123,6 +123,35 @@ def test_sb47138_clean_rate_filter_recovers_rows(ms_sb47138_ak01_ak04: Path) -> 
     assert flagged.sum() == 38
 
 
+@pytest.mark.parametrize("method", ["tukey", "clean"])
+def test_sb47138_rate_filter_max_timesteps(
+    method: str, ms_sb47138_ak01_ak04: Path
+) -> None:
+    """Split into pieces of 100 rows, no piece is long enough to separate the
+    Sun from the field in fringe rate, so every row stays flagged"""
+    options = {
+        "output_column": "NULLED_DATA",
+        "rate_filter": True,
+        "rate_filter_max_timesteps": 100,
+    }
+    if method == "tukey":
+        tukey_tractor(
+            ms_path=ms_sb47138_ak01_ak04,
+            tukey_tractor_options=TukeyTractorOptions(**options),
+        )
+    else:
+        clean_tractor(
+            ms_path=ms_sb47138_ak01_ak04,
+            clean_tractor_options=CleanTractorOptions(**options),
+        )
+    with table(str(ms_sb47138_ak01_ak04), ack=False) as tab:
+        flagged = tab.getcol("FLAG").all(axis=(1, 2))
+        with table(tab.getkeyword("HISTORY"), ack=False) as history:
+            message = history.getcol("MESSAGE")[-1]
+    assert message.startswith("Delay-rate filter: recovered 0 rows")
+    assert flagged.sum() == 724
+
+
 @pytest.mark.parametrize("name", ["ms_sb47138", "ms_sb47138_ak01_ak04"])
 def test_sb47138_field_matches_uvw(name: str, request: pytest.FixtureRequest) -> None:
     """FIELD PHASE_DIR is the direction the data and UVWs are phased to (beam 6,
