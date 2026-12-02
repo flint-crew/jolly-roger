@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import astropy.units as u
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 from astropy.constants import c as speed_of_light
@@ -592,6 +593,7 @@ def plot_baselines(baselines: Baselines) -> BaselinePlotPaths:
 
     fig.tight_layout()
     fig.savefig(plot_names.baseline_path)
+    plt.close(fig)
 
     # Now plot the antennas
     fig, ax = plt.subplots(1, 1)
@@ -602,6 +604,7 @@ def plot_baselines(baselines: Baselines) -> BaselinePlotPaths:
     ax.legend()
     fig.tight_layout()
     fig.savefig(plot_names.antenna_path)
+    plt.close(fig)
 
     return plot_names
 
@@ -622,6 +625,7 @@ def get_parser() -> ArgumentParser:
 
 
 def cli() -> None:
+    mpl.use("Agg")
     parser: ArgumentParser = get_parser()
 
     args = parser.parse_args()

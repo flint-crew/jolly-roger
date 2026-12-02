@@ -82,6 +82,7 @@ def plot_baseline_data(
             / f"baseline_data_{baseline_data.ant_1}_{baseline_data.ant_2}{suffix}.png"
         )
         fig.savefig(output_path)
+        plt.close(fig)
 
 
 def plot_baseline_comparison_data(
@@ -339,5 +340,6 @@ def plot_baseline_comparison_data(
         fig.suptitle(format_baseline_title(after_baseline_data))
         fig.tight_layout()
         fig.savefig(output_path)
+        plt.close(fig)
 
         return output_path
