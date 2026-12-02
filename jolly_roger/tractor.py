@@ -10,6 +10,7 @@ from time import time
 from typing import Any, cast
 
 import astropy.units as u
+import matplotlib as mpl
 import numpy as np
 from astropy.constants import c as speed_of_light
 from astropy.coordinates import (
@@ -2087,6 +2088,7 @@ def get_parser() -> ArgumentParser:
 
 def cli() -> None:
     """Command line interface for the Jolly Roger Tractor."""
+    mpl.use("Agg")
     parser = get_parser()
     args = parser.parse_args()
 
