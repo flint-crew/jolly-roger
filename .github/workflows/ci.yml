@@ -29,6 +29,10 @@ jobs:
           python-version: "3.x"
 
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          # Keep the downloaded wheels too, so a cache hit installs without PyPI
+          prune-cache: false
 
       - uses: pre-commit/action@v3.0.1
         with:
@@ -38,22 +42,26 @@ jobs:
     name: Check Python ${{ matrix.python-version }} on ${{ matrix.runs-on }}
     runs-on: ${{ matrix.runs-on }}
     needs: [pre-commit]
+    # The newest stable Python is an early warning only
+    continue-on-error: ${{ matrix.python-version == '3.x' }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         runs-on: [ubuntu-latest]
+        include:
+          - python-version: 3.x
+            runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v7
-      - uses: actions/cache@v6
-        id: cache-uv
         with:
-          path: ~/.cache/uv
-          key: ${{ runner.os }}-python-${{ matrix.python-version }}-uv
+          enable-cache: true
+          # Keep the downloaded wheels too, so a cache hit installs without PyPI
+          prune-cache: false
       - name: Install dependencies
         uses: ./.github/actions/setup-deps
 
@@ -71,6 +79,7 @@ jobs:
           --durations=20
 
       - name: Upload coverage report
+        if: matrix.python-version != '3.x'
         uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
